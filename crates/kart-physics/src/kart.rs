@@ -23,8 +23,14 @@ const BRAKING_REAR_GRIP: f32 = 3.5;
 const HEAVY_BRAKE: f32 = 0.5; // brake input that counts as heavy
 
 // Barriers
-const STUCK_IMPACT: f32 = 0.8; // 1.0 is head-on; 0.7 is about 45 degrees
-const SCRUB: f32 = 0.5; // speed lost in a glancing hit
+const BOUNCE: f32 = 0.4; // share of the speed into the wall that comes back
+const BOUNCE_FADE: f32 = 5.0; // higher means a shorter bounce
+const WALL_FRICTION: f32 = 0.25; // speed lost while rubbing along a wall
+const DEFLECT: f32 = 0.25; // how far a glancing hit points the nose away
+const GLANCING: f32 = 0.7; // hits below this (about 45 degrees) glance off
+const PINNED: f32 = 0.94; // within about 20 degrees of head-on
+const SLIDE_TURN: f32 = 1.5; // radians per second the bumper swings the nose
+const PINNED_SECONDS: f32 = 1.0; // pushing while pinned before you are stuck
 const ATTENDANT_SECONDS: f32 = 5.0;
 
 #[wasm_bindgen]
@@ -36,6 +42,9 @@ pub struct Kart {
     steering: f32, // actual wheel position, -1 to 1
     travel: f32,   // direction the kart is really moving
     waiting: f32,  // seconds until the attendant frees a stuck kart
+    bounce_x: f32, // velocity from bouncing off a barrier
+    bounce_z: f32,
+    pinned: f32, // seconds spent pushing nose-first into a barrier
 }
 
 #[wasm_bindgen]
@@ -50,6 +59,9 @@ impl Kart {
             steering: 0.0,
             travel: 0.0,
             waiting: 0.0,
+            bounce_x: 0.0,
+            bounce_z: 0.0,
+            pinned: 0.0,
         }
     }
 
@@ -66,7 +78,8 @@ impl Kart {
             return; // the driver has no control while stuck
         }
         self.simulate(throttle, steer, dt);
-        self.collide();
+        self.apply_bounce(dt);
+        self.collide(throttle, dt);
     }
 }
 
@@ -101,30 +114,69 @@ impl Kart {
         self.z -= self.travel.cos() * self.speed * dt;
     }
 
-    fn collide(&mut self) {
+    fn apply_bounce(&mut self, dt: f32) {
+        self.x += self.bounce_x * dt;
+        self.z += self.bounce_z * dt;
+        let fade = (1.0 - BOUNCE_FADE * dt).max(0.0);
+        self.bounce_x *= fade;
+        self.bounce_z *= fade;
+    }
+
+    fn collide(&mut self, throttle: f32, dt: f32) {
+        if self.speed > 1.5 {
+            self.pinned = 0.0; // moving freely again
+        }
         let Some(hit) = track::barrier_hit(self.x, self.z) else {
             return;
         };
         self.x = hit.x;
         self.z = hit.z;
+        let (nx, nz) = (hit.normal_x, hit.normal_z);
 
-        // How directly are we driving into the barrier?
+        // 1.0 means heading straight into the barrier, 0.0 means alongside it
         let (dx, dz) = (-self.travel.sin(), -self.travel.cos());
-        let impact = dx * hit.normal_x + dz * hit.normal_z;
-        if impact <= 0.0 {
-            return; // already moving away
+        let impact = dx * nx + dz * nz;
+        if impact > 0.0 && self.speed > 0.0 {
+            // Bounce back off the barrier
+            let into_wall = self.speed * impact;
+            self.bounce_x = -nx * into_wall * BOUNCE;
+            self.bounce_z = -nz * into_wall * BOUNCE;
+
+            // Keep the speed that runs along the barrier
+            let (along_x, along_z) = (dx - impact * nx, dz - impact * nz);
+            self.speed *= along_x.hypot(along_z) * (1.0 - WALL_FRICTION * impact);
+
+            if impact < GLANCING {
+                let out_x = along_x - nx * impact * DEFLECT;
+                let out_z = along_z - nz * impact * DEFLECT;
+                self.heading = (-out_x).atan2(-out_z);
+                self.travel = self.heading;
+            }
         }
 
-        if impact > STUCK_IMPACT {
-            self.speed = 0.0;
-            self.waiting = ATTENDANT_SECONDS;
-        } else {
-            // Glancing hit: lose some speed and slide along the barrier
-            let along_x = dx - impact * hit.normal_x;
-            let along_z = dz - impact * hit.normal_z;
-            self.heading = (-along_x).atan2(-along_z);
+        // Steeper contact: the bumper swings the nose round, if it can
+        let (fx, fz) = (-self.heading.sin(), -self.heading.cos());
+        let nose_in = fx * nx + fz * nz;
+        if nose_in >= PINNED {
+            if throttle > 0.0 {
+                self.pinned += dt;
+            }
+            if self.pinned >= PINNED_SECONDS {
+                self.speed = 0.0;
+                self.pinned = 0.0;
+                self.waiting = ATTENDANT_SECONDS;
+            }
+        } else if nose_in > 0.0 && throttle > 0.0 {
+            // Turn toward whichever side the nose already leans
+            let side = if nx * fz - nz * fx >= 0.0 { 1.0 } else { -1.0 };
+            let turned = self.heading - side * SLIDE_TURN * dt;
+            let turned_in = -turned.sin() * nx - turned.cos() * nz;
+            self.heading = if turned_in < nose_in {
+                turned
+            } else {
+                self.heading + side * SLIDE_TURN * dt
+            };
             self.travel = self.heading;
-            self.speed *= 1.0 - SCRUB * impact;
         }
     }
 
@@ -137,6 +189,8 @@ impl Kart {
             self.heading = heading;
             self.travel = heading;
             self.steering = 0.0;
+            self.bounce_x = 0.0;
+            self.bounce_z = 0.0;
         }
     }
 
@@ -236,37 +290,52 @@ mod tests {
         assert!(slip(&braking) > slip(&coasting));
     }
 
-    #[test]
-    fn head_on_hit_gets_stuck_until_attendant_arrives() {
-        let mut kart = kart_at_speed(8.0);
-        kart.x = 11.0;
-        kart.heading = -std::f32::consts::FRAC_PI_2; // face the outer barrier
+    // A kart next to the outer barrier; `angle` is measured from head-on
+    fn kart_facing_wall(speed: f32, angle: f32) -> Kart {
+        let mut kart = kart_at_speed(speed);
+        kart.x = 13.0;
+        kart.heading = -std::f32::consts::FRAC_PI_2 + angle;
         kart.travel = kart.heading;
-        for _ in 0..60 {
-            kart.update(1.0, 0.0, DT);
-        }
-        assert!(kart.stuck_seconds() > 0.0);
-        assert_eq!(kart.speed, 0.0);
+        kart
+    }
 
-        for _ in 0..300 {
-            kart.update(0.0, 0.0, DT);
+    fn push(kart: &mut Kart, throttle: f32, steps: u32) {
+        for _ in 0..steps {
+            kart.update(throttle, 0.0, DT);
         }
-        assert_eq!(kart.stuck_seconds(), 0.0);
-        assert!((kart.x - 11.0).abs() < 0.1);
-        assert!(kart.heading.abs() < 0.1);
     }
 
     #[test]
-    fn glancing_hit_slides_along_the_barrier() {
-        let mut kart = kart_at_speed(8.0);
-        kart.x = 13.1;
-        kart.heading = -0.3; // angled slightly toward the outer barrier
-        kart.travel = kart.heading;
-        for _ in 0..10 {
-            kart.update(0.0, 0.0, DT);
-        }
+    fn head_on_hit_bounces_without_getting_stuck() {
+        let mut kart = kart_facing_wall(8.0, 0.0);
+        push(&mut kart, 0.0, 60);
         assert_eq!(kart.stuck_seconds(), 0.0);
-        assert!(kart.speed > 0.0 && kart.speed < 8.0);
-        assert!(kart.x <= 13.21);
+        assert!(kart.x < 12.8);
+    }
+
+    #[test]
+    fn pushing_head_on_gets_stuck_until_attendant_arrives() {
+        let mut kart = kart_facing_wall(0.0, 0.0);
+        push(&mut kart, 1.0, 240);
+        assert!(kart.stuck_seconds() > 0.0);
+        push(&mut kart, 0.0, 360);
+        assert_eq!(kart.stuck_seconds(), 0.0);
+        assert!((kart.x - 11.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn steep_angle_can_be_driven_out_of() {
+        let mut kart = kart_facing_wall(0.0, 0.6);
+        push(&mut kart, 1.0, 120);
+        assert_eq!(kart.stuck_seconds(), 0.0);
+        assert!(kart.speed > 2.0);
+    }
+
+    #[test]
+    fn glancing_hit_points_nose_away() {
+        let mut kart = kart_facing_wall(8.0, 1.27);
+        push(&mut kart, 0.0, 10);
+        assert!(kart.heading > 0.0);
+        assert!(kart.speed > 4.0);
     }
 }

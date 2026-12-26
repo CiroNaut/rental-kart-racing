@@ -388,11 +388,20 @@ for a first test, but handling needs tuning to feel like a real go-kart.
     5-second timer for testing). This replaces the "reverse" item listed
     under Milestone 2.
 
+### Barriers (2026-12-26)
+
+-   Tyre barriers on both road edges; physics shape in
+    `crates/kart-physics/src/track.rs` (sizes duplicated in `track.ts`).
+-   **User decision:** plastic bumpers on plastic barriers, so karts bounce
+    slightly and do not stick. A kart is stuck only if its position does
+    not allow it to turn away. Attendant takes 5 s (test value).
+-   First version felt too sticky. A bounce version of `kart.rs` was given
+    to the user (11 tests passed in Claude's environment); test drive and
+    commit not yet confirmed.
+
 ### Next step
 
-Milestone 3: the revised `kart.rs` is committed and pushed (tests pass).
-Ask the user for test-drive feedback and tune if needed. Then add wall
-collision, followed by the attendant reset.
+Get feedback on the barrier bounce and tune it.
 
 ------------------------------------------------------------------------
 
