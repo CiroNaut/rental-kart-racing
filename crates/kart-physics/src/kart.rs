@@ -1,3 +1,4 @@
+use crate::track;
 use wasm_bindgen::prelude::*;
 
 // Speed, in metres and seconds
@@ -7,7 +8,7 @@ const BRAKING: f32 = 10.0;
 const COAST_DRAG: f32 = 2.0;
 
 // Steering
-const STEER_IN_RATE: f32 = 2.0; // how fast the wheel turns (1.0 = full lock)
+const STEER_IN_RATE: f32 = 2.5; // how fast the wheel turns (1.0 = full lock)
 const STEER_RETURN_RATE: f32 = 4.0; // how fast it centres
 const TURN_RADIUS: f32 = 4.0; // tightest circle at low speed
 
@@ -21,6 +22,11 @@ const REAR_GRIP: f32 = 9.0;
 const BRAKING_REAR_GRIP: f32 = 3.5;
 const HEAVY_BRAKE: f32 = 0.5; // brake input that counts as heavy
 
+// Barriers
+const STUCK_IMPACT: f32 = 0.8; // 1.0 is head-on; 0.7 is about 45 degrees
+const SCRUB: f32 = 0.5; // speed lost in a glancing hit
+const ATTENDANT_SECONDS: f32 = 5.0;
+
 #[wasm_bindgen]
 pub struct Kart {
     pub x: f32,
@@ -29,6 +35,7 @@ pub struct Kart {
     pub speed: f32,
     steering: f32, // actual wheel position, -1 to 1
     travel: f32,   // direction the kart is really moving
+    waiting: f32,  // seconds until the attendant frees a stuck kart
 }
 
 #[wasm_bindgen]
@@ -42,12 +49,31 @@ impl Kart {
             speed: 0.0,
             steering: 0.0,
             travel: 0.0,
+            waiting: 0.0,
         }
+    }
+
+    /// Seconds left before the attendant arrives; 0 when not stuck.
+    pub fn stuck_seconds(&self) -> f32 {
+        self.waiting
     }
 
     /// Advance by `dt` seconds. `throttle` and `steer` range from -1 to 1.
     /// Negative throttle is the brake.
     pub fn update(&mut self, throttle: f32, steer: f32, dt: f32) {
+        if self.waiting > 0.0 {
+            self.wait_for_attendant(dt);
+            return; // the driver has no control while stuck
+        }
+        self.simulate(throttle, steer, dt);
+        self.collide();
+    }
+}
+
+// Private helpers: no #[wasm_bindgen], so JavaScript cannot see them
+impl Kart {
+    // Driving physics on open ground, without barriers
+    fn simulate(&mut self, throttle: f32, steer: f32, dt: f32) {
         let gas = throttle.max(0.0);
         let brake = (-throttle).max(0.0);
 
@@ -74,10 +100,46 @@ impl Kart {
         self.x -= self.travel.sin() * self.speed * dt;
         self.z -= self.travel.cos() * self.speed * dt;
     }
-}
 
-// Private helpers: no #[wasm_bindgen], so JavaScript cannot see them
-impl Kart {
+    fn collide(&mut self) {
+        let Some(hit) = track::barrier_hit(self.x, self.z) else {
+            return;
+        };
+        self.x = hit.x;
+        self.z = hit.z;
+
+        // How directly are we driving into the barrier?
+        let (dx, dz) = (-self.travel.sin(), -self.travel.cos());
+        let impact = dx * hit.normal_x + dz * hit.normal_z;
+        if impact <= 0.0 {
+            return; // already moving away
+        }
+
+        if impact > STUCK_IMPACT {
+            self.speed = 0.0;
+            self.waiting = ATTENDANT_SECONDS;
+        } else {
+            // Glancing hit: lose some speed and slide along the barrier
+            let along_x = dx - impact * hit.normal_x;
+            let along_z = dz - impact * hit.normal_z;
+            self.heading = (-along_x).atan2(-along_z);
+            self.travel = self.heading;
+            self.speed *= 1.0 - SCRUB * impact;
+        }
+    }
+
+    fn wait_for_attendant(&mut self, dt: f32) {
+        self.waiting = (self.waiting - dt).max(0.0);
+        if self.waiting == 0.0 {
+            let (x, z, heading) = track::rescue_spot(self.x, self.z);
+            self.x = x;
+            self.z = z;
+            self.heading = heading;
+            self.travel = heading;
+            self.steering = 0.0;
+        }
+    }
+
     fn update_speed(&mut self, gas: f32, brake: f32, dt: f32) {
         if brake > 0.0 {
             self.speed -= BRAKING * brake * dt;
@@ -109,7 +171,7 @@ mod tests {
 
     fn drive(kart: &mut Kart, throttle: f32, steer: f32, steps: u32) {
         for _ in 0..steps {
-            kart.update(throttle, steer, DT);
+            kart.simulate(throttle, steer, DT);
         }
     }
 
@@ -172,5 +234,39 @@ mod tests {
         drive(&mut braking, -1.0, 1.0, 30);
         let slip = |k: &Kart| (k.heading - k.travel).abs();
         assert!(slip(&braking) > slip(&coasting));
+    }
+
+    #[test]
+    fn head_on_hit_gets_stuck_until_attendant_arrives() {
+        let mut kart = kart_at_speed(8.0);
+        kart.x = 11.0;
+        kart.heading = -std::f32::consts::FRAC_PI_2; // face the outer barrier
+        kart.travel = kart.heading;
+        for _ in 0..60 {
+            kart.update(1.0, 0.0, DT);
+        }
+        assert!(kart.stuck_seconds() > 0.0);
+        assert_eq!(kart.speed, 0.0);
+
+        for _ in 0..300 {
+            kart.update(0.0, 0.0, DT);
+        }
+        assert_eq!(kart.stuck_seconds(), 0.0);
+        assert!((kart.x - 11.0).abs() < 0.1);
+        assert!(kart.heading.abs() < 0.1);
+    }
+
+    #[test]
+    fn glancing_hit_slides_along_the_barrier() {
+        let mut kart = kart_at_speed(8.0);
+        kart.x = 13.1;
+        kart.heading = -0.3; // angled slightly toward the outer barrier
+        kart.travel = kart.heading;
+        for _ in 0..10 {
+            kart.update(0.0, 0.0, DT);
+        }
+        assert_eq!(kart.stuck_seconds(), 0.0);
+        assert!(kart.speed > 0.0 && kart.speed < 8.0);
+        assert!(kart.x <= 13.21);
     }
 }

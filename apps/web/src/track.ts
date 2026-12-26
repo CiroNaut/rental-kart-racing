@@ -18,6 +18,21 @@ export function createTrack(): THREE.Group {
   road.position.y = 0.01; // just above the floor, to avoid flickering
   group.add(road);
 
+  // Tyre barriers on both road edges. Sizes must match the Rust track.rs
+  const tyres = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  for (const [a, b] of [
+    [14, 22],
+    [8, 16],
+  ]) {
+    const points = Array.from({ length: 64 }, (_, i) => {
+      const t = (i / 64) * Math.PI * 2;
+      return new THREE.Vector3(a * Math.cos(t), 0.3, b * Math.sin(t));
+    });
+    const curve = new THREE.CatmullRomCurve3(points, true);
+    const geometry = new THREE.TubeGeometry(curve, 200, 0.3, 8, true);
+    group.add(new THREE.Mesh(geometry, tyres));
+  }
+
   // Warehouse walls: width, depth, x, z
   const wallMaterial = new THREE.MeshStandardMaterial({ color: 0x8a94a0 });
   const walls = [

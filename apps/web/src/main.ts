@@ -89,7 +89,11 @@ async function start() {
     camera.position.set(x + sin * 6, 3, z + cos * 6);
     camera.lookAt(x - sin * 2, 0.5, z - cos * 2);
 
-    readout.textContent = `${Math.round(Math.abs(speed) * 3.6)} km/h`;
+    const wait = physics.stuck_seconds();
+    readout.textContent =
+      wait > 0
+        ? `Stuck! Track attendant arrives in ${Math.ceil(wait)}`
+        : `${Math.round(speed * 3.6)} km/h`;
     renderer.render(scene, camera);
   });
 }
