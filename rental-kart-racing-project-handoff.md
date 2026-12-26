@@ -1,6 +1,6 @@
 # Rental Kart Racing --- Project Handoff & Development Log
 
-**Project status:** Planning / environment verification (Rust crate tested and pushed to GitHub)\
+**Project status:** Milestone 0 complete; Milestone 1 next\
 **Last updated:** 2026-12-25 (Claude session)\
 **Primary purpose:** This file is the portable source of truth for
 continuing the project across ChatGPT, Claude, or another coding
@@ -248,18 +248,17 @@ verification.
 
 ### Milestone 0 --- Environment and project setup
 
-**Status: In progress / environment versions confirmed; project folder
-created; WASM target installed.**
+**Status: Complete (2026-12-25).**
 
 -   [x] Confirm Node.js, npm, Rust, Cargo, and Git are installed.
 -   [x] Check installed Rust compilation targets.
 -   [x] Install `wasm32-unknown-unknown` if missing.
--   [ ] Confirm `wasm-bindgen` tooling approach and compatible versions.
+-   [x] Confirm `wasm-bindgen` tooling approach and compatible versions.
 -   [x] Create project directory.
 -   [x] Initialize Git and push to GitHub.
--   [ ] Create minimal frontend and Rust crate.
--   [ ] Add a repeatable development/build workflow.
--   [ ] Confirm a minimal Rust function can be called from the browser
+-   [x] Create minimal frontend and Rust crate.
+-   [x] Add a repeatable development/build workflow.
+-   [x] Confirm a minimal Rust function can be called from the browser
     through WASM.
 
 ### Milestone 1 --- First 3D indoor environment
@@ -346,18 +345,20 @@ contents not yet inspected).
 (contains spaces; quote it in commands). Installed Rust targets:
 `x86_64-pc-windows-msvc`, `wasm32-unknown-unknown`.
 
-**Not yet verified:** - Whether `wasm-bindgen-cli` is installed. - Whether any dependencies have been installed. -
-Whether a browser build has run.
+**Confirmed (2026-12-25):** `wasm-pack` (installed with
+`cargo install wasm-pack --locked`), `wasm-bindgen` 0.2.131, Vite
+`^8.4.5`, TypeScript `~7.1.2`. The browser showed `Rust says 2 + 3 = 5`
+(user confirmation). Code inspected on GitHub at commit `073f413`.
 
-**Confirmed (2026-12-25):** `cargo test` passes in `crates/kart-physics`
-(1 test, edition 2024), so the host linker works. Repository:
-https://github.com/CiroNaut/rental-kart-racing (branch `main`, first commit
-`0b1ef1b`). The crate currently holds only Cargo's sample `add` function.
+**Build workflow:** in `apps/web`, `npm run dev` runs wasm-pack (output
+in `apps/web/src/wasm`, not committed) and then Vite. Restart it after
+changing Rust code. `npm run build` is defined but **unverified**.
+
+Three.js is not installed yet.
 
 ### Next step
 
-Add `wasm-bindgen` to `kart-physics` and choose the build tooling after
-checking current official documentation.
+Milestone 1: install `three` in `apps/web` and render a first scene.
 
 ------------------------------------------------------------------------
 
@@ -482,11 +483,21 @@ checking current official documentation.
 
 ------------------------------------------------------------------------
 
+### 2026-12-25 --- Milestone 0 complete
+
+-   Added `wasm-bindgen`; `add` now uses `u32` and is exported to
+    JavaScript. `cargo test`: 1 passed.
+-   Created `apps/web` (Vite vanilla TypeScript) and called `add` from
+    the browser.
+-   Added `wasm`, `dev`, and `build` npm scripts. Committed and pushed.
+
+------------------------------------------------------------------------
+
 ## 9. Next action checklist for the assistant
 
-1.  Continue from **Milestone 0**. Read the code from the GitHub repo.
-2.  Add the `wasm-bindgen` tooling, then a minimal Vite + TypeScript
-    frontend that calls one Rust function.
+1.  Start **Milestone 1**: add Three.js and render floor, walls,
+    lighting, camera, and a kart placeholder.
+2.  Remove unused Vite template files as part of that work.
 3.  Update this handoff after meaningful progress and return the complete
     revised Markdown file.
 
