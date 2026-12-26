@@ -1,3 +1,5 @@
+use wasm_bindgen::prelude::*;
+
 // Tuning values, in metres and seconds
 const MAX_SPEED: f32 = 12.0;
 const MAX_REVERSE_SPEED: f32 = 3.0;
@@ -7,6 +9,7 @@ const COAST_DRAG: f32 = 2.0;
 const TURN_RATE: f32 = 2.0; // radians per second
 const FULL_STEER_SPEED: f32 = 4.0;
 
+#[wasm_bindgen]
 pub struct Kart {
     pub x: f32,
     pub z: f32,
@@ -14,7 +17,9 @@ pub struct Kart {
     pub speed: f32,   // negative means reversing
 }
 
+#[wasm_bindgen]
 impl Kart {
+    #[wasm_bindgen(constructor)]
     pub fn new(x: f32, z: f32) -> Kart {
         Kart {
             x,
