@@ -1,6 +1,6 @@
 # Rental Kart Racing --- Project Handoff & Development Log
 
-**Project status:** Milestone 0 complete; Milestone 1 next\
+**Project status:** Milestone 1 nearly complete (chase-camera follow remaining)\
 **Last updated:** 2026-12-25 (Claude session)\
 **Primary purpose:** This file is the portable source of truth for
 continuing the project across ChatGPT, Claude, or another coding
@@ -263,11 +263,14 @@ verification.
 
 ### Milestone 1 --- First 3D indoor environment
 
--   [ ] Render a Three.js scene in the browser.
--   [ ] Add floor, walls, lighting, camera, and a simple test track.
--   [ ] Add a temporary kart placeholder.
+**Status: In progress.** Camera is placed behind the kart but does not
+follow it yet; that will be done with movement in Milestone 2.
+
+-   [x] Render a Three.js scene in the browser.
+-   [x] Add floor, walls, lighting, camera, and a simple test track.
+-   [x] Add a temporary kart placeholder.
 -   [ ] Establish a third-person chase camera.
--   [ ] Verify stable browser rendering.
+-   [x] Verify stable browser rendering.
 
 ### Milestone 2 --- First drivable kart
 
@@ -354,11 +357,19 @@ contents not yet inspected).
 in `apps/web/src/wasm`, not committed) and then Vite. Restart it after
 changing Rust code. `npm run build` is defined but **unverified**.
 
-Three.js is not installed yet.
+**Confirmed (2026-12-25, commit `2eef552`):** `three` and
+`@types/three` installed. `apps/web/src/main.ts` holds the renderer,
+camera, lights, floor, and box kart; `src/track.ts` holds the oval road
+and walls. Screenshot confirmed rendering. Unused Vite template files
+removed. TypeScript check and Vite build passed in Claude's environment
+(large-chunk warning only; wasm-pack step not rerun there).
+
+`main.ts` does not currently call Rust.
 
 ### Next step
 
-Milestone 1: install `three` in `apps/web` and render a first scene.
+Start Milestone 2: keyboard input, kart state in Rust, and a chase camera
+that follows the kart.
 
 ------------------------------------------------------------------------
 
@@ -493,11 +504,18 @@ Milestone 1: install `three` in `apps/web` and render a first scene.
 
 ------------------------------------------------------------------------
 
+### 2026-12-25 --- First 3D scene
+
+-   Installed Three.js; added floor, lights, kart placeholder, oval test
+    track, and warehouse walls. Committed and pushed.
+
+------------------------------------------------------------------------
+
 ## 9. Next action checklist for the assistant
 
-1.  Start **Milestone 1**: add Three.js and render floor, walls,
-    lighting, camera, and a kart placeholder.
-2.  Remove unused Vite template files as part of that work.
+1.  Start **Milestone 2** in small steps: Rust kart state and update
+    function with tests, then keyboard input, then connect to Three.js.
+2.  Make the chase camera follow the kart (finishes Milestone 1).
 3.  Update this handoff after meaningful progress and return the complete
     revised Markdown file.
 
