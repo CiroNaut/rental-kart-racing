@@ -1,7 +1,7 @@
 # Rental Kart Racing --- Project Handoff & Development Log
 
-**Project status:** Planning / environment verification\
-**Last updated:** 2026-12-25\
+**Project status:** Planning / environment verification (Rust crate tested and pushed to GitHub)\
+**Last updated:** 2026-12-25 (Claude session)\
 **Primary purpose:** This file is the portable source of truth for
 continuing the project across ChatGPT, Claude, or another coding
 assistant.
@@ -145,46 +145,49 @@ Rust and this development architecture.
   Technology                   Intended responsibility Status
   ---------------------------- ----------------------- -----------------------
   Rust                         Vehicle simulation and  Planned
-                               performance-sensitive   
-                               game logic              
+                               performance-sensitive
+                               game logic
 
   WebAssembly                  Compile Rust code for   Planned
-  (`wasm32-unknown-unknown`)   browser execution       
+  (`wasm32-unknown-unknown`)   browser execution
 
   `wasm-bindgen`               Interoperate between    Planned
-                               Rust/WASM and           
-                               JavaScript/TypeScript   
+                               Rust/WASM and
+                               JavaScript/TypeScript
 
   Three.js                     3D scene, track, kart   Planned
-                               visuals, cameras,       
-                               lighting, rendering     
+                               visuals, cameras,
+                               lighting, rendering
 
   TypeScript                   Browser-side game       Planned
-                               orchestration, input,   
-                               state, and integration  
+                               orchestration, input,
+                               state, and integration
 
   Vite                         Local development       Planned
-                               server and frontend     
-                               build tooling           
+                               server and frontend
+                               build tooling
 
   Web Worker                   Run physics separately  Planned
-                               from the rendering/UI   
-                               thread when appropriate 
+                               from the rendering/UI
+                               thread when appropriate
 
-  React                        Optional UI layer for   Unresolved
-                               menus/settings/HUD;     
-                               decide whether needed   
-                               before adding it        
+  React                        Optional UI layer for   Deferred
+                               menus/settings/HUD;
+                               add only if the UI
+                               needs it
 
   Blender                      Create or edit kart,    Planned / optional
-                               driver, facility, and   
-                               track assets            
+                               driver, facility, and
+                               track assets
 
   Git + GitHub                 Version control and     Planned
-                               remote backup           
+                               remote backup
 
   Cloudflare Pages or similar  Host the browser build  Later
   ----------------------------------------------------------------------------
+
+**Decision (user confirmed, 2026-12-25):** Leave React out for now.
+Focus learning on Rust, WebAssembly, and Three.js.
 
 ### Architectural principles
 
@@ -245,14 +248,15 @@ verification.
 
 ### Milestone 0 --- Environment and project setup
 
-**Status: In progress / environment versions confirmed; WASM target not
-yet checked.**
+**Status: In progress / environment versions confirmed; project folder
+created; WASM target installed.**
 
 -   [x] Confirm Node.js, npm, Rust, Cargo, and Git are installed.
--   [ ] Check installed Rust compilation targets.
--   [ ] Install `wasm32-unknown-unknown` if missing.
+-   [x] Check installed Rust compilation targets.
+-   [x] Install `wasm32-unknown-unknown` if missing.
 -   [ ] Confirm `wasm-bindgen` tooling approach and compatible versions.
--   [ ] Create project directory and initialize Git.
+-   [x] Create project directory.
+-   [x] Initialize Git and push to GitHub.
 -   [ ] Create minimal frontend and Rust crate.
 -   [ ] Add a repeatable development/build workflow.
 -   [ ] Confirm a minimal Rust function can be called from the browser
@@ -333,30 +337,27 @@ User supplied the following PowerShell terminal output on 2026-12-25:
   Cargo           `cargo 1.101.0 (6ba5b4792 2026-12-16)`
   Git             `git version 2.56.1.windows.2`
 
-**Confirmed:** Rust is installed.
+**Confirmed:** Rust is installed. The user has created a
+`rental-kart-racing` folder in VS Code (user confirmation; full path and
+contents not yet inspected).
 
-**Not yet verified:** - Whether `wasm32-unknown-unknown` is installed. -
-Whether `wasm-bindgen-cli` is installed. - Whether the user has created
-a project folder or repository. - Whether any dependencies have been
-installed. - Whether a browser build has run.
+**Confirmed (terminal output, 2026-12-25):** Folder path is
+`C:\Users\jsian\Documents\Scripts\Website Scripts\rental-kart-racing`
+(contains spaces; quote it in commands). Installed Rust targets:
+`x86_64-pc-windows-msvc`, `wasm32-unknown-unknown`.
 
-### Next environment check
+**Not yet verified:** - Whether `wasm-bindgen-cli` is installed. - Whether any dependencies have been installed. -
+Whether a browser build has run.
 
-In VS Code's PowerShell terminal, run:
+**Confirmed (2026-12-25):** `cargo test` passes in `crates/kart-physics`
+(1 test, edition 2024), so the host linker works. Repository:
+https://github.com/CiroNaut/rental-kart-racing (branch `main`, first commit
+`0b1ef1b`). The crate currently holds only Cargo's sample `add` function.
 
-``` powershell
-rustup target list --installed
-```
+### Next step
 
-Then report the output. If `wasm32-unknown-unknown` is absent, install
-it with:
-
-``` powershell
-rustup target add wasm32-unknown-unknown
-```
-
-Do not assume the target was installed until the user reports the
-result.
+Add `wasm-bindgen` to `kart-physics` and choose the build tooling after
+checking current official documentation.
 
 ------------------------------------------------------------------------
 
@@ -402,8 +403,8 @@ result.
   Multiplayer                         Future possibility; not part of
                                       first prototype
 
-  Project/repository name             `rental-kart-racing` (proposed; not
-                                      yet created)
+  Project/repository name             `rental-kart-racing` (on GitHub:
+                                      CiroNaut/rental-kart-racing)
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
@@ -453,18 +454,40 @@ result.
 -   Next action: ask user to run `rustup target list --installed` and
     inspect the result before proceeding.
 
+### 2026-12-25 --- Handoff to Claude
+
+-   Claude read the handoff document.
+-   User confirmed: Rust installed and a `rental-kart-racing` folder
+    created in VS Code.
+-   No commands run and no source files created this session.
+-   Next action: user runs `pwd` and `rustup target list --installed`.
+
+------------------------------------------------------------------------
+
+### 2026-12-25 --- WASM target installed
+
+-   Ran `rustup target add wasm32-unknown-unknown` (succeeded).
+-   Verified with `rustup target list --installed` and `(pwd).Path`.
+-   User decided to leave React out for now.
+
+------------------------------------------------------------------------
+
+### 2026-12-25 --- First crate and GitHub
+
+-   Ran `git init -b main` and `cargo new --lib crates/kart-physics`.
+-   `cargo test`: 1 passed.
+-   `git add` failed because of a nested `.git` in the crate; removed it,
+    committed, and pushed to GitHub.
+-   Use `--vcs none` with future `cargo new` commands.
+
 ------------------------------------------------------------------------
 
 ## 9. Next action checklist for the assistant
 
-1.  Continue from **Milestone 0**.
-2.  Ask for or interpret the output of `rustup target list --installed`.
-3.  If needed, guide the user through adding `wasm32-unknown-unknown`.
-4.  Decide and explain a minimal Rust/WASM + Vite/TypeScript + Three.js
-    starter layout.
-5.  Create the initial project in small steps, verifying commands and
-    generated files.
-6.  Update this handoff document after meaningful progress and return
-    the complete revised Markdown file.
+1.  Continue from **Milestone 0**. Read the code from the GitHub repo.
+2.  Add the `wasm-bindgen` tooling, then a minimal Vite + TypeScript
+    frontend that calls one Rust function.
+3.  Update this handoff after meaningful progress and return the complete
+    revised Markdown file.
 
 **End of handoff document.**
