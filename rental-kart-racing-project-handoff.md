@@ -366,10 +366,16 @@ removed. TypeScript check and Vite build passed in Claude's environment
 
 `main.ts` does not currently call Rust.
 
+**Milestone 2, step 1 done:** `crates/kart-physics/src/kart.rs` holds the
+`Kart` struct and `update(throttle, steer, dt)` with 5 tests, which pass.
+`lib.rs` only re-exports `Kart`; the sample `add` function is removed.
+Coordinates: heading 0 faces -z, positive turns left. `Kart` is not yet
+exported with `wasm_bindgen`. Tuning values are untested starting guesses.
+
 ### Next step
 
-Start Milestone 2: keyboard input, kart state in Rust, and a chase camera
-that follows the kart.
+Milestone 2, step 2: read WASD/arrow keys in TypeScript. Step 3: export
+`Kart` to JavaScript, move the placeholder with it, and follow with the camera.
 
 ------------------------------------------------------------------------
 
@@ -513,9 +519,8 @@ that follows the kart.
 
 ## 9. Next action checklist for the assistant
 
-1.  Start **Milestone 2** in small steps: Rust kart state and update
-    function with tests, then keyboard input, then connect to Three.js.
-2.  Make the chase camera follow the kart (finishes Milestone 1).
+1.  Milestone 2, step 2: keyboard input module in `apps/web/src`.
+2.  Step 3: connect Rust `Kart` to Three.js and add the follow camera.
 3.  Update this handoff after meaningful progress and return the complete
     revised Markdown file.
 
