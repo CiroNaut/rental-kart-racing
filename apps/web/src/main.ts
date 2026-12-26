@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createTrack } from "./track";
+import { readInput } from "./input";
 
 // The renderer draws onto a <canvas> element
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -51,7 +52,15 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Temporary on-screen readout to test the keyboard
+const readout = document.createElement("div");
+readout.style.cssText =
+  "position:fixed;top:12px;left:12px;color:white;font:18px monospace";
+document.body.appendChild(readout);
+
 // Redraw every frame
 renderer.setAnimationLoop(() => {
+  const { throttle, steer } = readInput();
+  readout.textContent = `throttle: ${throttle}  steer: ${steer}`;
   renderer.render(scene, camera);
 });
