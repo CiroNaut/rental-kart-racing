@@ -29,6 +29,7 @@ const WALL_FRICTION: f32 = 0.25; // speed lost while rubbing along a wall
 const DEFLECT: f32 = 0.25; // how far a glancing hit points the nose away
 const GLANCING: f32 = 0.7; // hits below this (about 45 degrees) glance off
 const PINNED: f32 = 0.94; // within about 20 degrees of head-on
+const ALIGN_RATE: f32 = 7.0; // how quickly a hit turns the nose; lower is softer
 const SLIDE_TURN: f32 = 1.5; // radians per second the bumper swings the nose
 const PINNED_SECONDS: f32 = 1.0; // pushing while pinned before you are stuck
 const ATTENDANT_SECONDS: f32 = 5.0;
@@ -45,6 +46,7 @@ pub struct Kart {
     bounce_x: f32, // velocity from bouncing off a barrier
     bounce_z: f32,
     pinned: f32, // seconds spent pushing nose-first into a barrier
+    nose_turn: f32, // radians the nose still has to swing after a hit
 }
 
 #[wasm_bindgen]
@@ -62,6 +64,7 @@ impl Kart {
             bounce_x: 0.0,
             bounce_z: 0.0,
             pinned: 0.0,
+            nose_turn: 0.0,
         }
     }
 
@@ -79,6 +82,7 @@ impl Kart {
         }
         self.simulate(throttle, steer, dt);
         self.apply_bounce(dt);
+        self.apply_nose_turn(dt);
         self.collide(throttle, dt);
     }
 }
@@ -122,6 +126,13 @@ impl Kart {
         self.bounce_z *= fade;
     }
 
+    // Swing the nose a little each step, not all at once
+    fn apply_nose_turn(&mut self, dt: f32) {
+        let step = self.nose_turn * (ALIGN_RATE * dt).min(1.0);
+        self.heading += step;
+        self.nose_turn -= step;
+    }
+
     fn collide(&mut self, throttle: f32, dt: f32) {
         if self.speed > 1.5 {
             self.pinned = 0.0; // moving freely again
@@ -149,8 +160,11 @@ impl Kart {
             if impact < GLANCING {
                 let out_x = along_x - nx * impact * DEFLECT;
                 let out_z = along_z - nz * impact * DEFLECT;
-                self.heading = (-out_x).atan2(-out_z);
-                self.travel = self.heading;
+                // The kart moves off at once; the nose follows smoothly
+                self.travel = (-out_x).atan2(-out_z);
+                let difference = self.travel - self.heading;
+                self.nose_turn = difference.sin().atan2(difference.cos()); // shortest way
+                self.travel = self.heading + self.nose_turn;
             }
         }
 
@@ -191,6 +205,7 @@ impl Kart {
             self.steering = 0.0;
             self.bounce_x = 0.0;
             self.bounce_z = 0.0;
+            self.nose_turn = 0.0;
         }
     }
 
@@ -332,9 +347,20 @@ mod tests {
     }
 
     #[test]
+    fn hit_turns_the_nose_gradually() {
+        let mut kart = kart_facing_wall(8.0, 0.9);
+        let mut previous = kart.heading;
+        for _ in 0..60 {
+            kart.update(0.0, 0.0, DT);
+            assert!((kart.heading - previous).abs() < 0.15);
+            previous = kart.heading;
+        }
+    }
+
+    #[test]
     fn glancing_hit_points_nose_away() {
         let mut kart = kart_facing_wall(8.0, 1.27);
-        push(&mut kart, 0.0, 10);
+        push(&mut kart, 0.0, 30);
         assert!(kart.heading > 0.0);
         assert!(kart.speed > 4.0);
     }

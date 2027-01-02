@@ -65,11 +65,13 @@ async function start() {
   const physics = new Kart(11, 0);
   let previous = performance.now();
   let unsimulated = 0;
+  let cameraHeading = 0;
 
   renderer.setAnimationLoop(() => {
     const now = performance.now();
     // Cap the gap so a paused tab doesn't make the kart jump
-    unsimulated += Math.min((now - previous) / 1000, 0.1);
+    const elapsed = Math.min((now - previous) / 1000, 0.1);
+    unsimulated += elapsed;
     previous = now;
 
     const { throttle, steer } = readInput();
@@ -84,8 +86,12 @@ async function start() {
     kart.rotation.y = heading;
 
     // Chase camera: 6 m behind, 3 m up, looking just ahead of the kart
-    const sin = Math.sin(heading);
-    const cos = Math.cos(heading);
+    // The camera eases after the kart, taking the shortest way round
+    const turn = heading - cameraHeading;
+    cameraHeading +=
+      Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-8 * elapsed));
+    const sin = Math.sin(cameraHeading);
+    const cos = Math.cos(cameraHeading);
     camera.position.set(x + sin * 6, 3, z + cos * 6);
     camera.lookAt(x - sin * 2, 0.5, z - cos * 2);
 
