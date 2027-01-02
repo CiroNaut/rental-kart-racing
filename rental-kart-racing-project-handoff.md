@@ -1,7 +1,7 @@
 # Rental Kart Racing --- Project Handoff & Development Log
 
-**Project status:** Milestones 1 and 2 complete; kart is drivable\
-**Last updated:** 2026-12-25 (Claude session)\
+**Project status:** Milestones 1-3 working; Milestone 4 next\
+**Last updated:** 2027-01-01 (Claude session)\
 **Primary purpose:** This file is the portable source of truth for
 continuing the project across ChatGPT, Claude, or another coding
 assistant.
@@ -282,10 +282,10 @@ verification.
 
 ### Milestone 3 --- Vehicle handling and track interaction
 
--   [ ] Improve traction, friction, grip, and turning response.
--   [ ] Add drift/sliding behavior appropriate for rental karts.
--   [ ] Add walls/barriers and collision response.
--   [ ] Separate physics updates from rendering as appropriate.
+-   [x] Improve traction, friction, grip, and turning response.
+-   [x] Add drift/sliding behavior appropriate for rental karts.
+-   [x] Add walls/barriers and collision response.
+-   [x] Separate physics updates from rendering as appropriate.
 -   [ ] Test different surfaces only if useful to gameplay.
 
 ### Milestone 4 --- Multilevel track system
@@ -395,13 +395,16 @@ for a first test, but handling needs tuning to feel like a real go-kart.
 -   **User decision:** plastic bumpers on plastic barriers, so karts bounce
     slightly and do not stick. A kart is stuck only if its position does
     not allow it to turn away. Attendant takes 5 s (test value).
--   First version felt too sticky. A bounce version of `kart.rs` was given
-    to the user (11 tests passed in Claude's environment); test drive and
-    commit not yet confirmed.
+-   First version felt too sticky, and the bounce version snapped the
+    nose. Final version eases the nose and the chase camera. User confirmed
+    on 2027-01-01 that it feels much better (12 tests passed in Claude's
+    environment). Handling may be refined further later.
 
 ### Next step
 
-Get feedback on the barrier bounce and tune it.
+Milestone 4: define the track once as a 3D centreline with width, and
+generate both the Three.js road/barriers and the Rust collision from it,
+replacing the duplicated ellipse sizes. Start flat, then add elevation.
 
 ------------------------------------------------------------------------
 
@@ -552,8 +555,9 @@ Get feedback on the barrier bounce and tune it.
 
 ## 9. Next action checklist for the assistant
 
-1.  Milestone 3: ask the user what feels unlike a real kart, then tune.
-2.  Add walls/barrier collision, with tests.
+1.  Milestone 4: agree the first track layout with the user, then design
+    the shared centreline data model.
+2.  Later: Xbox controller support.
 3.  Update this handoff after meaningful progress and return the complete
     revised Markdown file.
 
